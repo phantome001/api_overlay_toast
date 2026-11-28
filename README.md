@@ -15,7 +15,7 @@ Context-free Flutter overlay notifications with automatic REST/WebSocket payload
 | Action pill | Optional CTA such as **Retry** or **Sign up**, with a callback. |
 | API payload parsing | Converts common REST error/success JSON shapes into the right toast type. |
 | WebSocket parsing | Parses a JSON string from a socket frame with `fromSocket`. |
-| Offline queue | Persists failed/offline HTTP calls in Hive and replays them when connectivity returns. |
+| Offline queue | Persists failed/offline HTTP calls in Hive and replays them with a stable idempotency key and refreshable auth headers. |
 | Exponential backoff | Retries with `baseDelay * 2^(attempt - 1)`, capped by `maxRetryDelay`. |
 | Queue controls | Inspect, remove, and clear queued requests; observe queue changes with a callback. |
 
@@ -181,6 +181,33 @@ await ApiOverlayToast.callApiWithOffline(
 ```
 
 When offline, the request is queued and a warning toast is shown. When connectivity returns, queued requests are replayed automatically. A non-2xx response or a transport failure increments the attempt counter and schedules the next try with exponential backoff. After `maxRetries`, the item is removed and an exhausted toast is shown.
+
+### Safe replays
+
+A transport failure is ambiguous: the server may have processed the request and
+only lost the response. Every queued item therefore gets an `idempotencyKey`
+when it is created, and that same key is sent as `Idempotency-Key` on every
+attempt. Pair this with server-side idempotency handling for non-idempotent
+verbs such as POST. Use `idempotencyHeader` if your API expects a different
+header name.
+
+Credentials should not sit in the Hive box. `Authorization`, cookies, API keys
+and token headers are stripped before persistence. To authenticate a replay,
+supply `headersBuilder`; it runs right before each attempt and returns the full
+header map. When it is set, no headers are stored on the item at all.
+
+```dart
+await ApiOverlayToast.initOffline(
+  config: OfflineConfig(
+    persistQueue: true,
+    idempotencyHeader: 'Idempotency-Key',
+    headersBuilder: (item) async => <String, String>{
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ${await tokenStore.freshToken()}',
+    },
+  ),
+);
+```
 
 Set `persistQueue: false` to keep the queue in memory only; in that case you do not need `Hive.initFlutter()`.
 

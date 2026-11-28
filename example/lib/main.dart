@@ -48,8 +48,7 @@ class ExampleApp extends StatelessWidget {
             BuildContext context,
             Animation<double> animation,
             Animation<double> secondaryAnimation,
-          ) =>
-              builder(context),
+          ) => builder(context),
         );
       },
     );
@@ -96,10 +95,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 6),
                     const Text(
                       'Context-free Flutter overlay notifications with offline queueing.',
-                      style: TextStyle(
-                        color: Color(0xFF475569),
-                        fontSize: 15,
-                      ),
+                      style: TextStyle(color: Color(0xFF475569), fontSize: 15),
                     ),
                     const SizedBox(height: 24),
                     _DemoButton(
@@ -115,9 +111,8 @@ class _HomePageState extends State<HomePage> {
                       onPressed: () => ApiOverlayToast.error(
                         message: 'Upload failed',
                         actionLabel: 'Retry',
-                        onAction: () => ApiOverlayToast.info(
-                          message: 'Retrying upload...',
-                        ),
+                        onAction: () =>
+                            ApiOverlayToast.info(message: 'Retrying upload...'),
                       ),
                     ),
                     _DemoButton(
@@ -130,9 +125,8 @@ class _HomePageState extends State<HomePage> {
                     _DemoButton(
                       label: 'Info toast',
                       color: const Color(0xFF2563EB),
-                      onPressed: () => ApiOverlayToast.info(
-                        message: 'Sync started',
-                      ),
+                      onPressed: () =>
+                          ApiOverlayToast.info(message: 'Sync started'),
                     ),
                     _DemoButton(
                       label: 'Guest prompt',
@@ -148,23 +142,21 @@ class _HomePageState extends State<HomePage> {
                     _DemoButton(
                       label: 'Parse REST success payload',
                       color: const Color(0xFF0F766E),
-                      onPressed: () => ApiOverlayToast.fromApi(
-                        <String, dynamic>{
-                          'status': 'success',
-                          'message': 'Payment confirmed',
-                        },
-                      ),
+                      onPressed: () =>
+                          ApiOverlayToast.fromApi(<String, dynamic>{
+                            'status': 'success',
+                            'message': 'Payment confirmed',
+                          }),
                     ),
                     _DemoButton(
                       label: 'Parse REST error payload',
                       color: const Color(0xFFBE123C),
-                      onPressed: () => ApiOverlayToast.fromApi(
-                        <String, dynamic>{
-                          'error': <String, dynamic>{
-                            'description': 'Invalid API key',
-                          },
-                        },
-                      ),
+                      onPressed: () =>
+                          ApiOverlayToast.fromApi(<String, dynamic>{
+                            'error': <String, dynamic>{
+                              'description': 'Invalid API key',
+                            },
+                          }),
                     ),
                     _DemoButton(
                       label: 'Parse WebSocket frame',

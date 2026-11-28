@@ -100,10 +100,14 @@ class PayloadParser {
     final status = map['status'];
     if (status is String) {
       final normalized = status.toLowerCase().trim();
-      if (normalized == 'success' || normalized == 'ok' || normalized == 'true') {
+      if (normalized == 'success' ||
+          normalized == 'ok' ||
+          normalized == 'true') {
         return true;
       }
-      if (normalized == 'error' || normalized == 'fail' || normalized == 'false') {
+      if (normalized == 'error' ||
+          normalized == 'fail' ||
+          normalized == 'false') {
         return false;
       }
     }
@@ -138,7 +142,8 @@ class PayloadParser {
   static Map<String, dynamic>? _asStringKeyedMap(Object? value) {
     if (value is! Map) return null;
     return value.map(
-      (dynamic key, dynamic item) => MapEntry<String, dynamic>(key.toString(), item),
+      (dynamic key, dynamic item) =>
+          MapEntry<String, dynamic>(key.toString(), item),
     );
   }
 }

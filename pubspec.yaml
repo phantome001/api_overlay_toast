@@ -1,6 +1,6 @@
 name: api_overlay_toast
 description: "Context-free Flutter overlay notifications with automatic REST/WebSocket payload parsing and an optional Hive-backed offline queue."
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/phantome001/api_overlay_toast
 repository: https://github.com/phantome001/api_overlay_toast
 issue_tracker: https://github.com/phantome001/api_overlay_toast/issues

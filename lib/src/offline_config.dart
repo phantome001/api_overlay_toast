@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+
+import 'offline_models.dart';
 
 /// Immutable configuration for the offline queue.
 @immutable
@@ -19,6 +23,8 @@ class OfflineConfig {
     this.offlineMessage = "You're offline. Request queued.",
     this.retryMessage = 'Connection restored. Retrying...',
     this.exhaustedMessage = 'Failed after max retries.',
+    this.headersBuilder,
+    this.idempotencyHeader = 'Idempotency-Key',
   });
 
   /// Master switch for offline mode.
@@ -63,6 +69,17 @@ class OfflineConfig {
   /// Message shown when a request is removed after exhausting retries.
   final String exhaustedMessage;
 
+  /// Rebuilds request headers immediately before a queued item is replayed.
+  ///
+  /// Use this to fetch a fresh token instead of reusing one that was saved
+  /// when the request was queued. When set, stored headers are not persisted
+  /// at all and the map returned here becomes the full header set.
+  final FutureOr<Map<String, String>> Function(OfflineQueueItem item)?
+  headersBuilder;
+
+  /// Header name used to deduplicate replays of the same queued request.
+  final String idempotencyHeader;
+
   /// Returns the delay for retry attempt [attempt], starting at 1.
   Duration retryDelayFor(int attempt) {
     final exponent = attempt < 1 ? 0 : attempt - 1;
@@ -90,6 +107,9 @@ class OfflineConfig {
     String? offlineMessage,
     String? retryMessage,
     String? exhaustedMessage,
+    FutureOr<Map<String, String>> Function(OfflineQueueItem item)?
+    headersBuilder,
+    String? idempotencyHeader,
   }) {
     return OfflineConfig(
       enabled: enabled ?? this.enabled,
@@ -97,15 +117,21 @@ class OfflineConfig {
       baseRetryDelay: baseRetryDelay ?? this.baseRetryDelay,
       maxRetryDelay: maxRetryDelay ?? this.maxRetryDelay,
       queueName: queueName ?? this.queueName,
-      showOfflineNotification: showOfflineNotification ?? this.showOfflineNotification,
-      showRetryNotification: showRetryNotification ?? this.showRetryNotification,
-      showExhaustedNotification: showExhaustedNotification ?? this.showExhaustedNotification,
-      autoSyncOnConnectivity: autoSyncOnConnectivity ?? this.autoSyncOnConnectivity,
+      showOfflineNotification:
+          showOfflineNotification ?? this.showOfflineNotification,
+      showRetryNotification:
+          showRetryNotification ?? this.showRetryNotification,
+      showExhaustedNotification:
+          showExhaustedNotification ?? this.showExhaustedNotification,
+      autoSyncOnConnectivity:
+          autoSyncOnConnectivity ?? this.autoSyncOnConnectivity,
       maxQueueSize: maxQueueSize ?? this.maxQueueSize,
       persistQueue: persistQueue ?? this.persistQueue,
       offlineMessage: offlineMessage ?? this.offlineMessage,
       retryMessage: retryMessage ?? this.retryMessage,
       exhaustedMessage: exhaustedMessage ?? this.exhaustedMessage,
+      headersBuilder: headersBuilder ?? this.headersBuilder,
+      idempotencyHeader: idempotencyHeader ?? this.idempotencyHeader,
     );
   }
 }

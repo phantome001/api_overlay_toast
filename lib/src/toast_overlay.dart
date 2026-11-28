@@ -151,7 +151,9 @@ class AnimatedToastOverlayState extends State<AnimatedToastOverlay>
                     ),
                     decoration: BoxDecoration(
                       color: accent,
-                      borderRadius: const BorderRadius.all(Radius.circular(999)),
+                      borderRadius: const BorderRadius.all(
+                        Radius.circular(999),
+                      ),
                     ),
                     child: Text(
                       widget.actionLabel!,
@@ -197,7 +199,9 @@ class AnimatedToastOverlayState extends State<AnimatedToastOverlay>
                 child: GestureDetector(
                   onVerticalDragEnd: (details) {
                     final velocity = details.primaryVelocity ?? 0;
-                    final shouldDismiss = top ? velocity < -350 : velocity > 350;
+                    final shouldDismiss = top
+                        ? velocity < -350
+                        : velocity > 350;
                     if (shouldDismiss) unawaited(dismiss());
                   },
                   onHorizontalDragEnd: (details) {

@@ -7,6 +7,7 @@ import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
 
 import 'offline_config.dart';
+import 'offline_headers.dart';
 import 'offline_models.dart';
 import 'payload_parser.dart';
 import 'toast_config.dart';
@@ -28,7 +29,8 @@ class ApiOverlayToast {
   static Box<dynamic>? _box;
   static final Map<String, Map<dynamic, dynamic>> _memoryQueue =
       <String, Map<dynamic, dynamic>>{};
-  static StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  static StreamSubscription<List<ConnectivityResult>>?
+  _connectivitySubscription;
   static bool _isOnline = true;
   static bool _syncing = false;
   static void Function()? _queueChangedCallback;
@@ -230,7 +232,8 @@ class ApiOverlayToast {
     VoidCallback? onAction,
     ToastConfig? config,
   }) {
-    final message = PayloadParser.extractMessage(payload) ??
+    final message =
+        PayloadParser.extractMessage(payload) ??
         fallbackMessage ??
         'Request completed';
     if (PayloadParser.isSuccessResponse(payload)) {
@@ -401,12 +404,7 @@ class ApiOverlayToast {
     }
 
     if (!_isOnline) {
-      await _enqueue(
-        method: method,
-        url: url,
-        headers: headers,
-        body: body,
-      );
+      await _enqueue(method: method, url: url, headers: headers, body: body);
       if (offline.showOfflineNotification) {
         _showOverlay(
           overlay: overlay,
@@ -429,12 +427,7 @@ class ApiOverlayToast {
       );
     } on Object catch (exception) {
       if (!_isOnline) {
-        await _enqueue(
-          method: method,
-          url: url,
-          headers: headers,
-          body: body,
-        );
+        await _enqueue(method: method, url: url, headers: headers, body: body);
         if (offline.showOfflineNotification) {
           _showOverlay(
             overlay: overlay,
@@ -469,7 +462,7 @@ class ApiOverlayToast {
           final response = await _sendRequest(
             method: item.method,
             url: item.url,
-            headers: item.headers,
+            headers: await replayHeaders(item, offline),
             body: item.body,
           );
           if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -546,10 +539,12 @@ class ApiOverlayToast {
 
     final message = PayloadParser.extractMessage(parsed);
     final ok = response.statusCode >= 200 && response.statusCode < 300;
-    final text = message ??
+    final text =
+        message ??
         (ok
             ? fallbackSuccessMessage ?? 'Request succeeded'
-            : fallbackErrorMessage ?? 'Request failed (${response.statusCode})');
+            : fallbackErrorMessage ??
+                  'Request failed (${response.statusCode})');
 
     _showOverlay(
       overlay: overlay,
@@ -575,7 +570,10 @@ class ApiOverlayToast {
     final item = OfflineQueueItem.create(
       method: method,
       url: url,
-      headers: headers,
+      headers: headersForStorage(
+        headers,
+        rebuildOnReplay: offline.headersBuilder != null,
+      ),
       body: body,
     );
     await _writeRaw(item.id, item.toMap());

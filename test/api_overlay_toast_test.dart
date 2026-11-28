@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:api_overlay_toast/api_overlay_toast.dart';
+import 'package:api_overlay_toast/src/offline_headers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -99,6 +100,77 @@ void main() {
     expect(restored.headers['Authorization'], 'Bearer test');
     expect(restored.body, isA<Map>());
     expect(restored.createdAt, item.createdAt);
+    expect(restored.idempotencyKey, item.id);
+    expect(item.copyWith(attempts: 2).idempotencyKey, item.idempotencyKey);
+  });
+
+  test('idempotency key survives a Hive round-trip of an old map', () {
+    final restored = OfflineQueueItem.fromMap(<String, dynamic>{
+      'id': 'legacy-1',
+      'method': 'POST',
+      'url': 'https://example.com/events',
+      'headers': <String, String>{},
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    expect(restored.idempotencyKey, 'legacy-1');
+  });
+
+  test('stored headers drop credentials and can defer to a builder', () {
+    const headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer secret',
+      'cookie': 'session=abc',
+      'X-Api-Key': 'key',
+    };
+
+    final stored = headersForStorage(headers);
+    expect(stored['Content-Type'], 'application/json');
+    expect(stored.containsKey('Authorization'), isFalse);
+    expect(stored.containsKey('cookie'), isFalse);
+    expect(stored.containsKey('X-Api-Key'), isFalse);
+
+    expect(headersForStorage(headers, rebuildOnReplay: true), isEmpty);
+  });
+
+  test('replay adds a stable idempotency key and rebuilds headers', () async {
+    final item = OfflineQueueItem.create(
+      method: 'POST',
+      url: 'https://example.com/charge',
+      headers: const <String, String>{'Content-Type': 'application/json'},
+    );
+
+    final first = await replayHeaders(item, const OfflineConfig());
+    expect(first['Idempotency-Key'], item.idempotencyKey);
+    expect(first['Content-Type'], 'application/json');
+
+    final second = await replayHeaders(
+      item.copyWith(attempts: 1),
+      const OfflineConfig(),
+    );
+    expect(second['Idempotency-Key'], first['Idempotency-Key']);
+
+    final rebuilt = await replayHeaders(
+      item,
+      OfflineConfig(
+        headersBuilder: (queued) async => <String, String>{
+          'Authorization': 'Bearer fresh-${queued.attempts}',
+        },
+      ),
+    );
+    expect(rebuilt['Authorization'], 'Bearer fresh-0');
+    expect(rebuilt.containsKey('Content-Type'), isFalse);
+    expect(rebuilt['Idempotency-Key'], item.idempotencyKey);
+  });
+
+  test('an explicit idempotency header is not overwritten', () async {
+    final item = OfflineQueueItem.create(
+      method: 'POST',
+      url: 'https://example.com/charge',
+      headers: const <String, String>{'idempotency-key': 'caller-value'},
+    );
+    final headers = await replayHeaders(item, const OfflineConfig());
+    expect(headers['idempotency-key'], 'caller-value');
+    expect(headers.containsKey('Idempotency-Key'), isFalse);
   });
 
   group('overlay', () {
@@ -177,12 +249,15 @@ void main() {
     });
   });
 
-  testWidgets('queues requests while offline and manages the queue',
-      (tester) async {
-    const methodChannel =
-        MethodChannel('dev.fluttercommunity.plus/connectivity');
-    const eventChannel =
-        EventChannel('dev.fluttercommunity.plus/connectivity_status');
+  testWidgets('queues requests while offline and manages the queue', (
+    tester,
+  ) async {
+    const methodChannel = MethodChannel(
+      'dev.fluttercommunity.plus/connectivity',
+    );
+    const eventChannel = EventChannel(
+      'dev.fluttercommunity.plus/connectivity_status',
+    );
     MockStreamHandlerEventSink? events;
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -226,6 +301,10 @@ void main() {
     final response = await ApiOverlayToast.callApiWithOffline(
       method: 'POST',
       url: 'https://example.com/events',
+      headers: const <String, String>{
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer expired-token',
+      },
       body: <String, dynamic>{'id': 1},
     );
     expect(response, isNull);
@@ -234,6 +313,9 @@ void main() {
     final item = ApiOverlayToast.getOfflineQueue().single;
     expect(item.method, 'POST');
     expect(item.body, isA<Map>());
+    expect(item.headers['Content-Type'], 'application/json');
+    expect(item.headers.containsKey('Authorization'), isFalse);
+    expect(item.idempotencyKey, isNotEmpty);
 
     await ApiOverlayToast.removeOfflineQueueItem(item.id);
     expect(ApiOverlayToast.offlineQueueLength, 0);

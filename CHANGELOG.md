@@ -1,3 +1,17 @@
+## 0.1.1
+
+- Queued requests now carry a stable `idempotencyKey`, sent as
+  `Idempotency-Key: <key>` on every replay so servers can deduplicate a POST
+  whose response was lost. Existing callers can override the header name with
+  `OfflineConfig.idempotencyHeader`.
+- Added `OfflineConfig.headersBuilder`, called immediately before each replay
+  so auth headers can be refreshed instead of reused after they expire.
+- Credential-bearing headers (`Authorization`, cookies, API keys and tokens)
+  are stripped before a request is persisted; when `headersBuilder` is set no
+  headers are stored at all.
+- Added tests for idempotency stability, header rebuilding and storage
+  sanitisation.
+
 ## 0.1.0
 
 - Initial release.

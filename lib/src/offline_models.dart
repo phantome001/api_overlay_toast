@@ -12,7 +12,8 @@ class OfflineQueueItem {
     required this.createdAt,
     this.attempts = 0,
     this.nextAttemptAt,
-  });
+    String? idempotencyKey,
+  }) : idempotencyKey = idempotencyKey ?? id;
 
   /// Creates a queue item with a generated id and the current timestamp.
   factory OfflineQueueItem.create({
@@ -22,8 +23,10 @@ class OfflineQueueItem {
     Object? body,
   }) {
     final suffix = Random().nextInt(1 << 32).toRadixString(16);
+    final id = '${DateTime.now().microsecondsSinceEpoch}-$suffix';
     return OfflineQueueItem(
-      id: '${DateTime.now().microsecondsSinceEpoch}-$suffix',
+      id: id,
+      idempotencyKey: id,
       method: method,
       url: url,
       headers: headers,
@@ -34,6 +37,10 @@ class OfflineQueueItem {
 
   /// Stable queue key.
   final String id;
+
+  /// Key sent with every replay of this item so a server can deduplicate a
+  /// request whose response was lost. Generated once and never rotated.
+  final String idempotencyKey;
 
   /// HTTP verb, for example `POST`.
   final String method;
@@ -60,9 +67,12 @@ class OfflineQueueItem {
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'id': id,
+      'idempotencyKey': idempotencyKey,
       'method': method,
       'url': url,
-      'headers': headers.map((key, value) => MapEntry<String, dynamic>(key, value)),
+      'headers': headers.map(
+        (key, value) => MapEntry<String, dynamic>(key, value),
+      ),
       'body': body,
       'createdAt': createdAt.toIso8601String(),
       'attempts': attempts,
@@ -74,11 +84,14 @@ class OfflineQueueItem {
   factory OfflineQueueItem.fromMap(Map<dynamic, dynamic> map) {
     return OfflineQueueItem(
       id: map['id']?.toString() ?? '',
+      idempotencyKey:
+          map['idempotencyKey']?.toString() ?? map['id']?.toString() ?? '',
       method: map['method']?.toString() ?? 'GET',
       url: map['url']?.toString() ?? '',
       headers: _stringMap(map['headers']),
       body: map['body'],
-      createdAt: DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       attempts: map['attempts'] is int ? map['attempts'] as int : 0,
       nextAttemptAt: DateTime.tryParse(map['nextAttemptAt']?.toString() ?? ''),
@@ -88,6 +101,7 @@ class OfflineQueueItem {
   /// Creates a copy with the provided fields replaced.
   OfflineQueueItem copyWith({
     String? id,
+    String? idempotencyKey,
     String? method,
     String? url,
     Map<String, String>? headers,
@@ -98,6 +112,7 @@ class OfflineQueueItem {
   }) {
     return OfflineQueueItem(
       id: id ?? this.id,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
       method: method ?? this.method,
       url: url ?? this.url,
       headers: headers ?? this.headers,
